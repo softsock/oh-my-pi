@@ -4,9 +4,15 @@
 
 ### Added
 
+- Exposed paginated Gemini chat model metadata for gateways that use their own connection settings ([#21560](https://github.com/can1357/oh-my-pi/issues/21560), [#21574](https://github.com/can1357/oh-my-pi/pull/21574) by [@softsock](https://github.com/softsock)).
 - Added Muse Ember 1.1 to Muse Code and corrected its Meta Model API limits, image input, and pricing ([#22576](https://github.com/can1357/oh-my-pi/pull/22576) by [@iliaal](https://github.com/iliaal))
 - Added GPT-6.3 Astra to the bundled `openai`, `openai-codex`, `opencode-zen`, `openrouter`, and `vercel-ai-gateway` models with its long-context pricing above 272K input, plus Codex pricing, 922K max input, and paid-plan gating
 - Added opt-in `persistent` thinking for Codex GPT-6.3 Astra and other Codex models that advertise it
+
+### Changed
+
+- Gemini 4 Hydrogen now draws snapcompact frames at 1568px on every provider, recovering recall it lost at 2048px ([#22549](https://github.com/can1357/oh-my-pi/pull/22549) by [@will-bogusz](https://github.com/will-bogusz))
+- Gemini 4 cache writes on the Gemini API (and Neon and Hydrogen on Vertex) are priced at 1.25x input from 2027-01-12; recorded usage costs still exclude this premium because Google reports no cache-write token count ([#22670](https://github.com/can1357/oh-my-pi/pull/22670) by [@zhaob1n](https://github.com/zhaob1n))
 
 ### Removed
 
@@ -14,6 +20,7 @@
 ### Fixed
 
 - `generate_image` with an OpenAI API key no longer fails with "The requested model 'gpt-5-search-api' is not supported with the Responses API": OpenAI discovery no longer lists the Chat-Completions-only search models (`gpt-5-search-api`, `*-search-preview`) as Responses models ([#22594](https://github.com/can1357/oh-my-pi/issues/22594))
+- Snapcompact keeps more history on Codex GPT-6.3 Astra, GPT-6.2 Astra and GPT-6.2 Sol when the available context limits the archive ([#22642](https://github.com/can1357/oh-my-pi/pull/22642) by [@will-bogusz](https://github.com/will-bogusz))
 
 ## [19.5.1] - 2026-12-11
 
@@ -90,7 +97,6 @@
 
 ### Added
 
-- Exposed paginated Gemini chat model metadata for gateways that use their own connection settings ([#21560](https://github.com/can1357/oh-my-pi/issues/21560), [#21574](https://github.com/can1357/oh-my-pi/pull/21574) by [@softsock](https://github.com/softsock)).
 - Added the `snapcompact-frame-size` catalog rule and moved snapcompact's remaining per-model frame shapes into `snapcompact-variant` and `snapcompact-frame-size` rules, so a model line or host sets its frames in KDL ([#19880](https://github.com/can1357/oh-my-pi/pull/19880) by [@will-bogusz](https://github.com/will-bogusz))
 - Added the opt-in `snapcompact-text-archive` rule, set for DeepSeek V4.1 Flash on every host: it reads its snapcompact archive as text instead of image frames whose 8px glyphs it can barely read ([#21647](https://github.com/can1357/oh-my-pi/pull/21647) by [@will-bogusz](https://github.com/will-bogusz))
 
