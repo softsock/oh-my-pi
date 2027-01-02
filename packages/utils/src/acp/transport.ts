@@ -69,6 +69,10 @@ export class RequestError extends Error {
 			uri === undefined ? undefined : { uri },
 		);
 	}
+	/** Creates the error for a session ID the agent does not know. */
+	static sessionNotFound(sessionId: string): RequestError {
+		return new RequestError(-32002, `Session not found: ${sessionId}`, { sessionId });
+	}
 	/**
 	 * Creates a session-busy error: the agent/session is already processing, so the
 	 * request can be retried once idle (steer/follow-up/wait) instead of treating it
@@ -260,14 +264,10 @@ export class RpcConnection {
 	async #drainInbound(): Promise<void> {
 		if (this.#inbound.size === 0) return;
 		const drained = Promise.allSettled(this.#inbound).then(() => {});
-		let timer: Timer | undefined;
-		const timedOut = await Promise.race([
-			drained.then(() => false),
-			new Promise<boolean>(resolve => {
-				timer = setTimeout(() => resolve(true), INBOUND_DRAIN_TIMEOUT_MS);
-			}),
-		]);
-		if (timer !== undefined) clearTimeout(timer);
+		const { promise: expired, resolve } = Promise.withResolvers<boolean>();
+		const timer = setTimeout(() => resolve(true), INBOUND_DRAIN_TIMEOUT_MS);
+		const timedOut = await Promise.race([drained.then(() => false), expired]);
+		clearTimeout(timer);
 		if (!timedOut) return;
 		const error = RequestError.internalError(undefined, "Inbound request drain timed out").toErrorResponse();
 		await Promise.allSettled([...this.#openInboundIds].map(id => this.#respond(id, { error })));

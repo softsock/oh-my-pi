@@ -51,6 +51,9 @@ export interface UsageAmount {
 	unit: UsageUnit;
 }
 
+/** `UsageScope.tier` of a budget that meters only media (image, speech, video…) requests; it never gates chat. */
+export const MEDIA_USAGE_TIER = "media";
+
 /** Scope metadata describing what the limit applies to. */
 export interface UsageScope {
 	provider: Provider;
@@ -658,6 +661,11 @@ export interface CredentialRankingStrategy {
 		healthy?: boolean;
 		/** Allow an incomplete report only when a shared (`scope.shared`) limit reset matches the stored block deadline. */
 		resetMatchRequired?: boolean;
+		/**
+		 * Longest wait the listed limits can impose. A block with more time than
+		 * this left came from a limit the report does not show, so it is kept.
+		 */
+		maxBlockMs?: number;
 	}[];
 	/** Whether fresh reports can heal legacy account-wide quota backoffs. */
 	healsGlobalBlocks?: boolean;

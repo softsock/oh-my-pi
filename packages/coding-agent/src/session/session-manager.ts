@@ -756,17 +756,17 @@ export class SessionEntryIndex {
 		// Late usage is physically last but replays to the active leaf captured at append time.
 		const nextLeaf = sessionEntryLeafId(entry);
 		this.#leaf = nextLeaf;
-		this.#generation++;
+		const previousGeneration = this.#generation++;
 		const cache = this.#branchCache;
-		if (
+		const extended =
 			isNew &&
 			nextLeaf === entry.id &&
 			cache !== undefined &&
-			cache.generation === this.#generation - 1 &&
+			cache.generation === previousGeneration &&
 			cache.leaf === previousLeaf &&
 			entry.parentId === previousLeaf &&
-			entry.parentId !== null
-		) {
+			entry.parentId !== null;
+		if (extended) {
 			cache.branch.push(entry);
 			cache.leaf = entry.id;
 			cache.generation = this.#generation;
@@ -780,6 +780,10 @@ export class SessionEntryIndex {
 		// A child indexed before its parent (an out-of-order journal) already holds a user turn.
 		if (isUserRequestEntry(entry) || this.#children.get(entry.id)?.some(child => this.#withUserTurn.has(child.id))) {
 			this.#markUserTurn(entry);
+		} else if (!bucket && extended && this.#treePositionMemo?.generation === previousGeneration) {
+			// The cached path grew by an only child. Neither tip has a turn ahead,
+			// and no fork on the path gained a user turn.
+			this.#treePositionMemo.generation = this.#generation;
 		}
 
 		if (entry.type === "label") {
@@ -1486,6 +1490,8 @@ export class SessionManager {
 	 * in a terminal never picks its sessions.
 	 */
 	readonly #origin: SessionOrigin | undefined;
+	/** Stamped as header `threadId` on every session this manager starts; see {@link joinThread}. */
+	#threadId: string | undefined;
 	/**
 	 * The last breadcrumb this manager wrote marked a lazy fresh session whose
 	 * JSONL is not yet on disk. Cleared (and the crumb re-stamped non-fresh) once
@@ -1883,6 +1889,7 @@ export class SessionManager {
 			timestamp: _timestamp,
 			parentSession: _parent,
 			continuationOf: _of,
+			threadId: _thread,
 			...carried
 		} = this.#header;
 		this.#header = {
@@ -1891,6 +1898,7 @@ export class SessionManager {
 			timestamp,
 			parentSession: previousSessionId,
 			continuationOf: previousSessionId,
+			threadId: this.#threadId,
 			...carried,
 			providerPromptCacheKey: SessionManager.getInheritedProviderPromptCacheKey(this.#header),
 		};
@@ -2805,6 +2813,7 @@ export class SessionManager {
 			timestamp,
 			cwd: this.#cwd,
 			origin: this.#origin,
+			threadId: this.#threadId,
 			parentSession: options?.parentSession,
 			forkTrigger: options?.parentSession === undefined ? undefined : (options.forkTrigger ?? "linked"),
 			...origin,
@@ -3009,7 +3018,8 @@ export class SessionManager {
 		}
 	}
 
-	static #cleanTitle(raw: string): string {
+	/** `raw` as {@link SessionManager.setSessionName} stores it; empty when it would be refused. */
+	static normalizeSessionTitle(raw: string): string {
 		return raw
 			.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
 			.replace(/ +/g, " ")
@@ -3520,6 +3530,7 @@ export class SessionManager {
 			timestamp,
 			cwd: this.#cwd,
 			origin: this.#origin,
+			threadId: this.#threadId,
 			additionalDirectories: this.#additionalDirectories.length > 0 ? [...this.#additionalDirectories] : undefined,
 			parentSession: parentSessionId,
 			forkTrigger: "fork",
@@ -4585,6 +4596,14 @@ export class SessionManager {
 		return ++this.#titleRevision;
 	}
 
+	/**
+	 * Make every session this manager starts from now on part of the client thread `threadId`.
+	 * The open session, and any stored one it switches to, keep the thread they were started in.
+	 */
+	joinThread(threadId: string): void {
+		this.#threadId = threadId;
+	}
+
 	getSessionName(): string | undefined {
 		return this.#sessionName;
 	}
@@ -4646,7 +4665,7 @@ export class SessionManager {
 		if (this.#released) return false;
 		if (this.#titleSource === "user" && source === "auto") return false;
 
-		const title = SessionManager.#cleanTitle(name);
+		const title = SessionManager.normalizeSessionTitle(name);
 		if (!title) return false;
 
 		const previousTitle = this.#sessionName;
@@ -5567,6 +5586,7 @@ export class SessionManager {
 			timestamp,
 			cwd: this.#cwd,
 			origin: this.#origin,
+			threadId: this.#threadId,
 			title: this.#sessionName,
 			titleSource: this.#titleSource,
 			parentSession: this.#persist ? sourceSessionFile : undefined,
